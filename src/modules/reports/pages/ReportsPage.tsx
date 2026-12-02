@@ -184,13 +184,23 @@ export default function ReportsPage() {
 
         <div className="reports-actions">
           <a
-            href={openApiUrl}
+            href="/swagger.html"
             target="_blank"
             rel="noreferrer"
             className="reports-link-btn"
           >
             <ExternalLink size={15} />
-            OpenAPI 3.0 Spec
+            Swagger UI
+          </a>
+          <a
+            href={openApiUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="reports-refresh-btn"
+            style={{ textDecoration: 'none' }}
+          >
+            <ExternalLink size={15} />
+            OpenAPI JSON
           </a>
           <button
             type="button"

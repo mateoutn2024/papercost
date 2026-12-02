@@ -45,7 +45,22 @@ const OPENAPI_SPEC = {
     title: 'PaperCost AI Cost Advisor API',
     version: '1.0.0',
     description:
-      'Edge Function autenticada para auditoría de costos, estrategia de precios y optimización de insumos con OpenAI y controles OWASP.',
+      'Edge Function autenticada para auditoría de costos, estrategia de precios y optimización de insumos con GroqCloud / OpenAI y controles OWASP.',
+  },
+  servers: [
+    {
+      url: 'https://exrweuxzqhpazltipeev.supabase.co',
+      description: 'Producción (Supabase Edge Functions)',
+    },
+  ],
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+      },
+    },
   },
   paths: {
     '/functions/v1/ai-cost-advisor': {
@@ -100,7 +115,7 @@ const OPENAPI_SPEC = {
 }
 
 function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
-  return new Response(JSON.stringify(body), {
+  return new Response(JSON.stringify(body, null, 2), {
     status,
     headers: {
       ...corsHeaders,

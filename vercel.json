@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!openapi\\.json|swagger\\.html|assets/).*)",
       "destination": "/index.html"
     }
   ]

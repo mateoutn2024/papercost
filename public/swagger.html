@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PaperCost API · Swagger UI</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css"
+    />
+    <style>
+      body {
+        margin: 0;
+        background: #f4f7f9;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      .topbar-custom {
+        background: #18364a;
+        color: #fff;
+        padding: 14px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .topbar-custom strong {
+        font-size: 16px;
+      }
+      .topbar-custom a {
+        color: #a8e1dc;
+        text-decoration: none;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar-custom">
+      <strong>PaperCost · Documentación OpenAPI 3.0 (Swagger UI)</strong>
+      <a href="/">← Volver a PaperCost</a>
+    </header>
+    <div id="swagger-ui"></div>
+    <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+    <script>
+      window.onload = () => {
+        window.ui = SwaggerUIBundle({
+          url: 'https://exrweuxzqhpazltipeev.supabase.co/functions/v1/ai-cost-advisor?spec=openapi',
+          dom_id: '#swagger-ui',
+          deepLinking: true,
+        })
+      }
+    </script>
+  </body>
+</html>

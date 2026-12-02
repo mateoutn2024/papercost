@@ -3,7 +3,22 @@
   "info": {
     "title": "PaperCost AI Cost Advisor API",
     "version": "1.0.0",
-    "description": "API serverless sobre Supabase Edge Functions (Deno) para inferencia financiera con OpenAI, anonimización GDPR, protección OWASP LLM01 y control de cuota OWASP API4."
+    "description": "API serverless sobre Supabase Edge Functions (Deno) para inferencia financiera con GroqCloud / OpenAI, anonimización GDPR, protección OWASP LLM01 y control de cuota OWASP API4."
+  },
+  "servers": [
+    {
+      "url": "https://exrweuxzqhpazltipeev.supabase.co",
+      "description": "Producción (Supabase Edge Functions)"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
   },
   "paths": {
     "/functions/v1/ai-cost-advisor": {
@@ -14,7 +29,7 @@
         }
       },
       "post": {
-        "summary": "Análisis de costos, precios y materiales con OpenAI",
+        "summary": "Análisis de costos, precios y materiales con IA",
         "security": [{ "bearerAuth": [] }],
         "requestBody": {
           "required": true,
