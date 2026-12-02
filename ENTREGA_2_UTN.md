@@ -10,7 +10,7 @@
 | Campo de Ficha Técnica | Especificación del Equipo |
 | :--- | :--- |
 | **Nombre del Proyecto** | **PaperCost** — Plataforma Multi-tenant de Costeo Unitario, Producción y Estrategia Comercial con IA para Emprendimientos Papercraft |
-| **Integrantes y Roles** | *[Completar: Nombre y Apellido — Negocio, Lógica, Datos, UX, Cómputo]* |
+| **Integrantes y Roles** | **Mateo Gigy Traynor** — Negocio, Lógica, Datos, UX y Cómputo (Desarrollo Full-Stack & Co-Work IA) |
 | **Área / Dominio de Aplicación** | Operaciones, Finanzas y Costeo de Manufactura Artesanal (Papercraft) |
 | **Organización Destinataria** | **Marmik** *(Emprendimiento artesanal de papercraft beneficiario)* |
 | **Resumen Ejecutivo (Abstract)** | Los emprendimientos artesanales de papercraft suelen fijar precios de forma intuitiva, omitiendo desperdicios de cartulina, tiempos reales de corte/armado, desgaste de cuchillas y márgenes netos. **PaperCost** resuelve esta problemática mediante una aplicación web multi-empresa desplegada en la nube que centraliza el inventario de insumos, recetas de materiales (BOM), mano de obra, lotes de producción y rentabilidad unitaria. Sobre esa base transaccional protegida con Row Level Security (RLS) en Supabase PostgreSQL, integra un **Asistente IA de Costeo y Rentabilidad** ejecutado en una Edge Function serverless (Deno) conectada a **GroqCloud (`llama-3.3-70b-versatile`, API OpenAI-compatible)**. El flujo fue construido bajo metodología de Co-Work asistido por IA con historial progresivo de commits en GitHub, controles de ciberseguridad OWASP (prevención de Prompt Injection `LLM01`, resguardo de secretos `API3`, anonimización previa de PII y rate limiting por usuario `API4`) y telemetría persistente de latencia en milisegundos y consumo de tokens. El resultado es una herramienta productiva que reduce el error de cálculo de márgenes, acelera la definición de precios rentables y audita en tiempo real el costo computacional de cada inferencia. |
@@ -135,14 +135,14 @@ Ejemplo del formato de traza emitido por el servidor en producción:
   "requestId": "c8f2b0d1-4a7e-4b3a-9c5e-11d8a4b72e10",
   "endpoint": "/functions/v1/ai-cost-advisor",
   "httpStatus": 200,
-  "model": "gpt-4o-mini",
-  "latencyMs": 1142,
+  "model": "llama-3.3-70b-versatile",
+  "latencyMs": 620,
   "tokens": {
     "prompt": 418,
     "completion": 236,
     "total": 654
   },
-  "estimatedCostUsd": 0.000204,
+  "estimatedCostUsd": 0.000433,
   "payload": {
     "action": "pricing_strategy",
     "businessAlias": "Emprendimiento-8a41f2",
@@ -167,7 +167,11 @@ Ejemplo del formato de traza emitido por el servidor en producción:
 | **2. Coincidencia con el mundo real** | **Sí** | Toda la interfaz utiliza vocabulario específico del taller papercraft y finanzas PyME (`"Insumos"`, `"Desperdicio %"`, `"Mano de obra"`, `"Costo unitario total"`, `"Margen objetivo"`). Los errores HTTP (`400`, `429`, `502`) se traducen en `aiAdvisorService.ts` y nunca filtran trazas crudas de PostgreSQL o Deno al usuario. |
 | **3. Control y libertad del usuario** | **Sí** | `PricingPage.tsx` implementa un `AbortController` vinculado al botón **"Cancelar"** para interrumpir una inferencia en curso, además de **"Limpiar resultado"** y edición reversible de precios sugeridos antes de persistir en Supabase. |
 | **5. Prevención de errores** | **Sí** | `validateQuestionBeforeSend()` en `aiAdvisorService.ts` valida longitud mínima (6 caracteres), máxima (600 caracteres) y patrones de inyección antes de enviar peticiones a la Edge Function, evitando llamadas inválidas que desperdicien tokens. `CostingPage.tsx` valida cantidades positivas y rangos de desperdicio/margen antes de persistir. |
-| **9. Ayuda para reconocer errores** | **Sí** | Ante cuota agotada (`429`), caída de OpenAI (`502`/`503`), sesión expirada (`401`) o bloqueo de seguridad (`400`), el sistema presenta mensajes claros con el motivo y la acción correctiva sugerida (`role="alert"`). |
+| **9. Ayuda para reconocer errores** | **Sí** | Ante cuota agotada (`429`), caída del proveedor IA (`502`/`503`), sesión expirada (`401`) o bloqueo de seguridad (`400`), el sistema presenta mensajes claros con el motivo y la acción correctiva sugerida (`role="alert"`). |
+
+### 4.1 Prueba con Usuario Real (Marmik)
+
+> **Registro de prueba de campo:** Documentar aquí la validación realizada junto al usuario del emprendimiento **Marmik** sobre `https://papercost.vercel.app` (por ejemplo: carga del producto `Papa Noel 80cm`, cálculo de costos en `Calculadora de costos`, interpretación del precio sugerido por la IA y tiempo percibido de respuesta).
 
 ---
 
@@ -177,8 +181,8 @@ Ejemplo del formato de traza emitido por el servidor en producción:
 | :--- | :--- | :--- |
 | **Inyección de Prompt (Prompt Injection)** | **OWASP LLM01** | Delimitación estricta mediante etiquetas `<business_context>` y `<untrusted_user_input>` en `supabase/functions/ai-cost-advisor/index.ts`; detección de patrones de evasión (`PROMPT_INJECTION_PATTERNS` + `detectPromptInjection`) con rechazo HTTP `400` y registro de auditoría `prompt_injection_blocked = true`, sumado a pre-validación preventiva en `aiAdvisorService.ts`. |
 | **Exposición de Secretos y API Keys** | **OWASP API3** | Las claves `GROQ_API_KEY` / `OPENAI_API_KEY` residen exclusivamente en los Secretos de Supabase Edge Functions (`Deno.env.get`). El frontend jamás accede ni contiene claves privadas de inferencia; `.env.local` está excluido en `.gitignore`. |
-| **Fuga de Privacidad de Datos** | **GDPR / Privacidad** | Antes de enviar el contexto a OpenAI, `ai-cost-advisor/index.ts` reemplaza la identidad real del negocio por `businessAlias` (`Emprendimiento-<prefijo>`), omite correo/nombre del usuario y aplica `redactPii()` para enmascarar emails, teléfonos y documentos (`[EMAIL_REDACTED]`, `[PHONE_REDACTED]`, `[ID_REDACTED]`). |
-| **Denegación de Servicio por Cuota (DoS)** | **OWASP API4** | Rate limiting persistente por `user_id` respaldado en `ai_inference_logs`: máximo 6 consultas por minuto y 60 consultas cada 24 horas. Al exceder el límite, el backend responde HTTP `429` con cabecera `Retry-After: 60` sin invocar a OpenAI. |
+| **Fuga de Privacidad de Datos** | **GDPR / Privacidad** | Antes de enviar el contexto al proveedor IA, `ai-cost-advisor/index.ts` reemplaza la identidad real del negocio por `businessAlias` (`Emprendimiento-<prefijo>`), omite correo/nombre del usuario y aplica `redactPii()` para enmascarar emails, teléfonos y documentos (`[EMAIL_REDACTED]`, `[PHONE_REDACTED]`, `[ID_REDACTED]`). |
+| **Denegación de Servicio por Cuota (DoS)** | **OWASP API4** | Rate limiting persistente por `user_id` respaldado en `ai_inference_logs`: máximo 6 consultas por minuto y 60 consultas cada 24 horas. Al exceder el límite, el backend responde HTTP `429` con cabecera `Retry-After: 60` sin invocar al modelo. |
 | **Acceso Indebido entre Empresas (BOLA / IDOR)** | **OWASP API1** | Todas las tablas privadas (`business_materials`, `products`, `product_materials`, `product_cost_profiles`, `production_orders`, `ai_inference_logs`) aplican Row Level Security (RLS) con `is_business_member(business_id)` y `has_business_role(...)`, además de verificación explícita de membresía en la Edge Function. |
 
 ---
