@@ -122,16 +122,49 @@ function detectPromptInjection(input: string): boolean {
 }
 
 function calculateCostUsd(model: string, promptTokens: number, completionTokens: number): number {
+  if (model.includes('llama') || model.includes('mixtral') || model.includes('gemma')) {
+    return Number(((promptTokens * 0.59 + completionTokens * 0.79) / 1_000_000).toFixed(6))
+  }
   const isFull4o = model.includes('gpt-4o') && !model.includes('mini')
   const inputRate = isFull4o ? 2.5 / 1_000_000 : 0.15 / 1_000_000
   const outputRate = isFull4o ? 10.0 / 1_000_000 : 0.60 / 1_000_000
   return Number((promptTokens * inputRate + completionTokens * outputRate).toFixed(6))
 }
 
+function resolveAiProvider() {
+  const groqKey = Deno.env.get('GROQ_API_KEY')?.trim()
+  const genericKey = Deno.env.get('AI_API_KEY')?.trim()
+  const openAiKey = Deno.env.get('OPENAI_API_KEY')?.trim()
+  const apiKey = groqKey || genericKey || openAiKey || ''
+
+  const isGroq = Boolean(groqKey) || apiKey.startsWith('gsk_')
+  const customBaseUrl = Deno.env.get('AI_BASE_URL')?.trim() || Deno.env.get('OPENAI_BASE_URL')?.trim()
+  const endpointUrl =
+    customBaseUrl ||
+    (isGroq
+      ? 'https://api.groq.com/openai/v1/chat/completions'
+      : 'https://api.openai.com/v1/chat/completions')
+
+  const model =
+    Deno.env.get('AI_MODEL')?.trim() ||
+    Deno.env.get('GROQ_MODEL')?.trim() ||
+    Deno.env.get('OPENAI_MODEL')?.trim() ||
+    (isGroq ? 'llama-3.3-70b-versatile' : 'gpt-4o-mini')
+
+  return {
+    provider: isGroq ? 'groq' : 'openai',
+    apiKey,
+    endpointUrl,
+    model,
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
+
+  const aiConfig = resolveAiProvider()
 
   if (req.method === 'GET') {
     const url = new URL(req.url)
@@ -141,7 +174,8 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({
       service: 'papercost-ai-cost-advisor',
       status: 'healthy',
-      model: Deno.env.get('OPENAI_MODEL') || 'gpt-4o-mini',
+      provider: aiConfig.provider,
+      model: aiConfig.model,
       timestamp: new Date().toISOString(),
     })
   }
@@ -152,20 +186,19 @@ Deno.serve(async (req: Request) => {
 
   const startedAt = performance.now()
   const requestId = crypto.randomUUID()
-  const model = Deno.env.get('OPENAI_MODEL') || 'gpt-4o-mini'
+  const model = aiConfig.model
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')
   const supabaseServiceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  const openAiApiKey = Deno.env.get('OPENAI_API_KEY')
 
   if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey) {
     return jsonResponse({ error: 'Configuración incompleta del servidor Supabase.' }, 500)
   }
 
-  if (!openAiApiKey) {
+  if (!aiConfig.apiKey) {
     return jsonResponse(
-      { error: 'La clave OPENAI_API_KEY no está configurada en los secretos de Edge Functions.' },
+      { error: 'La clave GROQ_API_KEY / OPENAI_API_KEY no está configurada en los secretos de Edge Functions.' },
       503,
     )
   }
@@ -442,10 +475,10 @@ ${sanitizedQuestion}
 </untrusted_user_input>`
 
   try {
-    const openAiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+    const openAiRes = await fetch(aiConfig.endpointUrl, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${openAiApiKey}`,
+        Authorization: `Bearer ${aiConfig.apiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({

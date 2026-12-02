@@ -214,7 +214,7 @@ export default function ReportsPage() {
         <article className="reports-kpi">
           <span>Latencia media (HTTP 200)</span>
           <strong>{siliconStats.avgLatency} ms</strong>
-          <small>OpenAI gpt-4o-mini vía Edge</small>
+          <small>{aiLogs[0]?.model || 'LLM vía Edge Function'}</small>
         </article>
         <article className="reports-kpi">
           <span>Tokens acumulados</span>

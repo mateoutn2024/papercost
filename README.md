@@ -23,8 +23,8 @@ No subir `.env.local` al repositorio.
 ## Base de datos y Edge Function (Supabase)
 ```bash
 npx supabase db push --remote
-npx supabase secrets set OPENAI_API_KEY=sk-...
-npx supabase functions deploy ai-cost-advisor
+npx supabase secrets set GROQ_API_KEY=gsk-...
+npx supabase functions deploy ai-cost-advisor --no-verify-jwt
 ```
 
 ## Desarrollo y validación

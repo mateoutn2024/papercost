@@ -348,7 +348,7 @@ export default function PricingPage() {
           <div>
             <div className="pricing-ai-title">
               <Sparkles size={19} />
-              <h3>Asistente IA de Costeo y Rentabilidad (OpenAI)</h3>
+              <h3>Asistente IA de Costeo y Rentabilidad</h3>
             </div>
             <p>
               Inferencia segura vía Supabase Edge Function con anonimización de datos,
