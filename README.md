@@ -1,17 +1,18 @@
 # PaperCost
 
-Aplicación web para la gestión de materiales, productos y costos de emprendimientos papercraft.
+Aplicación web para la gestión integral de materiales, productos, costeo unitario, producción, precios y auditoría financiera asistida por IA para emprendimientos papercraft.
 
 ## Requisitos
-- Node.js compatible con la versión de Vite del proyecto.
-- npm.
+- Node.js 20+ y npm.
+- Proyecto Supabase (Auth, PostgreSQL con RLS y Edge Functions).
+- Clave de OpenAI (`OPENAI_API_KEY`) configurada como secreto en Supabase Edge Functions.
 
 ## Instalación
 ```bash
 npm install
 ```
 
-Crear `.env.local` en la raíz con las variables de Supabase:
+Crear `.env.local` en la raíz con las variables públicas de Supabase:
 ```env
 VITE_SUPABASE_URL=
 VITE_SUPABASE_PUBLISHABLE_KEY=
@@ -19,18 +20,22 @@ VITE_SUPABASE_PUBLISHABLE_KEY=
 
 No subir `.env.local` al repositorio.
 
-## Desarrollo
+## Base de datos y Edge Function (Supabase)
 ```bash
-npm run dev
+npx supabase db push --remote
+npx supabase secrets set OPENAI_API_KEY=sk-...
+npx supabase functions deploy ai-cost-advisor
 ```
 
-## Validación
+## Desarrollo y validación
 ```bash
+npm run dev
 npm run lint
 npx tsc -b
 npm run build
 ```
 
-## Arquitectura
-Consultar [ARCHITECTURE.md](./ARCHITECTURE.md).
-PaperCost utiliza un monolito modular multiempresa. Los módulos futuros se incorporarán de forma incremental sin introducir microservicios prematuramente.
+## Documentación técnica y Entrega 2 UTN
+- Arquitectura modular: [ARCHITECTURE.md](./ARCHITECTURE.md)
+- Documento completo de Entrega 2: [ENTREGA_2_UTN.md](./ENTREGA_2_UTN.md)
+- Especificación OpenAPI 3.0: [`public/openapi.json`](./public/openapi.json) y `GET /functions/v1/ai-cost-advisor?spec=openapi`
