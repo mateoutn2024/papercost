@@ -205,9 +205,9 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')
-  const supabaseServiceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const clientApiKey = req.headers.get('apikey') || supabaseAnonKey || ''
 
-  if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey) {
+  if (!supabaseUrl || !clientApiKey) {
     return jsonResponse({ error: 'Configuración incompleta del servidor Supabase.' }, 500)
   }
 
@@ -223,10 +223,10 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: 'Sesión no autenticada. Iniciá sesión para consultar la IA.' }, 401)
   }
 
-  const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+  const userClient = createClient(supabaseUrl, clientApiKey, {
     global: { headers: { Authorization: authHeader } },
+    auth: { persistSession: false, autoRefreshToken: false },
   })
-  const adminClient = createClient(supabaseUrl, supabaseServiceRoleKey)
 
   const {
     data: { user },
@@ -260,15 +260,23 @@ Deno.serve(async (req: Request) => {
     )
   }
 
-  // Verify tenant membership
-  const { data: membership, error: membershipError } = await adminClient
+  // Verify tenant membership under user's RLS session
+  const { data: membership, error: membershipError } = await userClient
     .from('business_members')
     .select('role')
     .eq('business_id', businessId)
     .eq('user_id', user.id)
     .maybeSingle()
 
-  if (membershipError || !membership) {
+  if (membershipError) {
+    console.error('Membership lookup failed:', membershipError.message)
+    return jsonResponse(
+      { error: `No se pudo verificar tu membresía: ${membershipError.message}` },
+      403,
+    )
+  }
+
+  if (!membership) {
     return jsonResponse(
       { error: 'No tenés permisos sobre este emprendimiento.' },
       403,
@@ -278,7 +286,7 @@ Deno.serve(async (req: Request) => {
   // OWASP LLM01: Prompt injection detection
   if (rawQuestion && detectPromptInjection(rawQuestion)) {
     const latencyMs = Math.round(performance.now() - startedAt)
-    await adminClient.from('ai_inference_logs').insert({
+    await userClient.from('ai_inference_logs').insert({
       business_id: businessId,
       user_id: user.id,
       endpoint: 'ai-cost-advisor',
@@ -320,12 +328,12 @@ Deno.serve(async (req: Request) => {
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60_000).toISOString()
 
   const [{ count: minuteCount }, { count: dayCount }] = await Promise.all([
-    adminClient
+    userClient
       .from('ai_inference_logs')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', user.id)
       .gte('created_at', oneMinuteAgo),
-    adminClient
+    userClient
       .from('ai_inference_logs')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', user.id)
@@ -334,7 +342,7 @@ Deno.serve(async (req: Request) => {
 
   if ((minuteCount ?? 0) >= 6 || (dayCount ?? 0) >= 60) {
     const latencyMs = Math.round(performance.now() - startedAt)
-    await adminClient.from('ai_inference_logs').insert({
+    await userClient.from('ai_inference_logs').insert({
       business_id: businessId,
       user_id: user.id,
       endpoint: 'ai-cost-advisor',
@@ -366,24 +374,24 @@ Deno.serve(async (req: Request) => {
     )
   }
 
-  // Load real anonymized business data from Supabase
+  // Load real anonymized business data from Supabase under RLS
   const [businessRes, materialsRes, productsRes, costProfilesRes] = await Promise.all([
-    adminClient
+    userClient
       .from('businesses')
       .select('currency, default_hourly_rate, default_overhead_cost, default_target_margin')
       .eq('id', businessId)
       .single(),
-    adminClient
+    userClient
       .from('business_materials')
       .select('id, custom_name, purchase_price, purchase_quantity, purchase_unit, currency, materials(name, category)')
       .eq('business_id', businessId)
       .limit(30),
-    adminClient
+    userClient
       .from('products')
       .select('id, name, sku, status')
       .eq('business_id', businessId)
       .limit(25),
-    adminClient
+    userClient
       .from('product_cost_profiles')
       .select('product_id, labor_minutes, hourly_rate, overhead_cost, packaging_cost, target_margin_percent, selling_price, calculated_material_cost, calculated_total_cost')
       .eq('business_id', businessId),
@@ -396,7 +404,7 @@ Deno.serve(async (req: Request) => {
 
   let selectedProductRecipe: Array<Record<string, unknown>> = []
   if (body.productId) {
-    const { data: recipeData } = await adminClient
+    const { data: recipeData } = await userClient
       .from('product_materials')
       .select('quantity_used, waste_percentage, business_materials(custom_name, purchase_price, purchase_quantity, purchase_unit, materials(name))')
       .eq('business_id', businessId)
@@ -512,7 +520,7 @@ ${sanitizedQuestion}
 
     if (!openAiRes.ok) {
       const errorText = await openAiRes.text()
-      await adminClient.from('ai_inference_logs').insert({
+      await userClient.from('ai_inference_logs').insert({
         business_id: businessId,
         user_id: user.id,
         endpoint: 'ai-cost-advisor',
@@ -579,7 +587,7 @@ ${sanitizedQuestion}
       questionPreview: sanitizedQuestion.slice(0, 120),
     }
 
-    await adminClient.from('ai_inference_logs').insert({
+    await userClient.from('ai_inference_logs').insert({
       business_id: businessId,
       user_id: user.id,
       endpoint: 'ai-cost-advisor',
