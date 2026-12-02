@@ -1,8 +1,3 @@
-
-import { useAuth } from '../auth/AuthContext'
-import { AuthPage } from '../auth/AuthPage'
-import { AuthProviderShell } from '../auth/AuthProviderShell'
-
 import { useState } from 'react'
 import {
   LayoutDashboard,
@@ -15,18 +10,21 @@ import {
   Settings,
   Search,
   Bell,
-  Plus,
-  ArrowUpRight,
-  ArrowDownRight,
-  Wallet,
-  Boxes,
-  Clock3,
   Menu,
   X,
 } from 'lucide-react'
 
+import { useAuth } from '../auth/AuthContext'
+import { AuthPage } from '../auth/AuthPage'
+import { AuthProviderShell } from '../auth/AuthProviderShell'
+import { DashboardHome } from '../modules/dashboard'
 import { MaterialsPage } from '../modules/materials'
 import { ProductsPage } from '../modules/products'
+import { ProductionPage } from '../modules/production'
+import { CostingPage } from '../modules/costing'
+import { PricingPage } from '../modules/pricing'
+import { ReportsPage } from '../modules/reports'
+import { SettingsPage } from '../modules/settings'
 import './App.css'
 
 const navigation = [
@@ -40,8 +38,27 @@ const navigation = [
 ]
 
 function Dashboard() {
+  const { user, business } = useAuth()
   const [activePage, setActivePage] = useState('Inicio')
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false)
+  const [quickQuery, setQuickQuery] = useState('')
+
+  const userEmail = user?.email ?? ''
+  const avatarLetter = (business?.name?.[0] || userEmail[0] || 'P').toUpperCase()
+  const userLetter = (userEmail[0] || 'U').toUpperCase()
+
+  const allPages = [...navigation.map((n) => n.label), 'Configuración']
+  const matchingPages = allPages.filter((page) =>
+    page.toLowerCase().includes(quickQuery.trim().toLowerCase()),
+  )
+
+  function navigateTo(page: string) {
+    setActivePage(page)
+    setSidebarOpen(false)
+    setQuickJumpOpen(false)
+    setQuickQuery('')
+  }
 
   return (
     <div className="app-container">
@@ -63,10 +80,10 @@ function Dashboard() {
         </div>
 
         <div className="business-selector">
-          <div className="business-avatar">P</div>
+          <div className="business-avatar">{avatarLetter}</div>
           <div>
-            <strong>Mi emprendimiento</strong>
-            <span>Plan inicial</span>
+            <strong>{business?.name ?? 'Mi emprendimiento'}</strong>
+            <span>Moneda {business?.currency ?? 'ARS'}</span>
           </div>
         </div>
 
@@ -79,13 +96,8 @@ function Dashboard() {
             return (
               <button
                 key={item.label}
-                className={`nav-item ${
-                  activePage === item.label ? 'active' : ''
-                }`}
-                onClick={() => {
-                  setActivePage(item.label)
-                  setSidebarOpen(false)
-                }}
+                className={`nav-item ${activePage === item.label ? 'active' : ''}`}
+                onClick={() => navigateTo(item.label)}
               >
                 <Icon size={19} strokeWidth={1.8} />
                 <span>{item.label}</span>
@@ -95,16 +107,19 @@ function Dashboard() {
         </nav>
 
         <div className="sidebar-bottom">
-          <button className="nav-item">
+          <button
+            className={`nav-item ${activePage === 'Configuración' ? 'active' : ''}`}
+            onClick={() => navigateTo('Configuración')}
+          >
             <Settings size={19} />
             <span>Configuración</span>
           </button>
 
           <div className="profile">
-            <div className="profile-avatar">M</div>
+            <div className="profile-avatar">{userLetter}</div>
             <div>
-              <strong>Mi cuenta</strong>
-              <span>Administrador</span>
+              <strong>{userEmail || 'Mi cuenta'}</strong>
+              <span>Rol: {business?.role ?? 'editor'}</span>
             </div>
           </div>
         </div>
@@ -134,19 +149,53 @@ function Dashboard() {
           </div>
 
           <div className="topbar-actions">
-            <button className="icon-button" aria-label="Buscar">
+            {quickJumpOpen && (
+              <div className="quick-jump">
+                <input
+                  type="text"
+                  value={quickQuery}
+                  onChange={(e) => setQuickQuery(e.target.value)}
+                  placeholder="Ir a sección..."
+                  aria-label="Buscar sección"
+                  autoFocus
+                />
+                {quickQuery.trim() && matchingPages.length > 0 && (
+                  <div className="quick-jump-menu">
+                    {matchingPages.map((page) => (
+                      <button
+                        key={page}
+                        type="button"
+                        onClick={() => navigateTo(page)}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <button
+              className="icon-button"
+              aria-label="Buscar sección"
+              onClick={() => setQuickJumpOpen((prev) => !prev)}
+            >
               <Search size={19} />
             </button>
 
             <button
               className="icon-button notification"
-              aria-label="Notificaciones"
+              aria-label="Ver auditoría y reportes"
+              title="Ir a Reportes y Auditoría IA"
+              onClick={() => navigateTo('Reportes')}
             >
               <Bell size={19} />
               <span />
             </button>
 
-            <div className="topbar-avatar">M</div>
+            <div className="topbar-avatar" title={userEmail}>
+              {userLetter}
+            </div>
           </div>
         </header>
 
@@ -155,275 +204,18 @@ function Dashboard() {
             <MaterialsPage />
           ) : activePage === 'Productos' ? (
             <ProductsPage />
+          ) : activePage === 'Producción' ? (
+            <ProductionPage />
+          ) : activePage === 'Calculadora de costos' ? (
+            <CostingPage />
+          ) : activePage === 'Precios y rentabilidad' ? (
+            <PricingPage />
+          ) : activePage === 'Reportes' ? (
+            <ReportsPage />
+          ) : activePage === 'Configuración' ? (
+            <SettingsPage />
           ) : (
-            <>
-              <section className="welcome-section">
-                <div>
-                  <span className="eyebrow">PANEL DE CONTROL</span>
-
-                  <h2>
-                    {activePage === 'Inicio'
-                      ? '¡Hola! Bienvenido a PaperCost'
-                      : activePage}
-                  </h2>
-
-                  <p>
-                    {activePage === 'Inicio'
-                      ? 'Este es el resumen general de tu emprendimiento.'
-                      : `Desde aquí podrás gestionar ${activePage.toLowerCase()}.`}
-                  </p>
-                </div>
-
-                <button className="primary-button">
-                  <Plus size={18} />
-                  Nuevo producto
-                </button>
-              </section>
-
-              <section className="stats-grid">
-                <article className="stat-card">
-                  <div className="stat-header">
-                    <span>Productos registrados</span>
-                    <div className="stat-icon teal">
-                      <Package size={20} />
-                    </div>
-                  </div>
-
-                  <strong className="stat-value">24</strong>
-
-                  <div className="stat-footer">
-                    <span className="positive">
-                      <ArrowUpRight size={15} /> 8,5%
-                    </span>
-                    <span>vs. período anterior</span>
-                  </div>
-                </article>
-
-                <article className="stat-card">
-                  <div className="stat-header">
-                    <span>Materiales registrados</span>
-                    <div className="stat-icon blue">
-                      <Boxes size={20} />
-                    </div>
-                  </div>
-
-                  <strong className="stat-value">38</strong>
-
-                  <div className="stat-footer">
-                    <span className="neutral">Inventario</span>
-                    <span>materiales activos</span>
-                  </div>
-                </article>
-
-                <article className="stat-card">
-                  <div className="stat-header">
-                    <span>Costo promedio</span>
-                    <div className="stat-icon orange">
-                      <Wallet size={20} />
-                    </div>
-                  </div>
-
-                  <strong className="stat-value">$ 8.450</strong>
-
-                  <div className="stat-footer">
-                    <span className="neutral">Por unidad</span>
-                    <span>valores ilustrativos</span>
-                  </div>
-                </article>
-
-                <article className="stat-card">
-                  <div className="stat-header">
-                    <span>Margen promedio</span>
-                    <div className="stat-icon purple">
-                      <ChartNoAxesCombined size={20} />
-                    </div>
-                  </div>
-
-                  <strong className="stat-value">42%</strong>
-
-                  <div className="stat-footer">
-                    <span className="positive">
-                      <ArrowUpRight size={15} /> 3,2%
-                    </span>
-                    <span>vs. período anterior</span>
-                  </div>
-                </article>
-              </section>
-
-              <section className="dashboard-grid">
-                <article className="panel products-panel">
-                  <div className="panel-heading">
-                    <div>
-                      <h3>Productos recientes</h3>
-                      <p>Últimos productos de tu catálogo</p>
-                    </div>
-
-                    <button className="text-button">
-                      Ver todos <ArrowUpRight size={15} />
-                    </button>
-                  </div>
-
-                  <div className="table-wrapper">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>PRODUCTO</th>
-                          <th>COSTO UNITARIO</th>
-                          <th>PRECIO DE VENTA</th>
-                          <th>ESTADO</th>
-                        </tr>
-                      </thead>
-
-                      <tbody>
-                        <tr>
-                          <td>
-                            <div className="product-name">
-                              <span className="product-dot mint" />
-                              Figura decorativa
-                            </div>
-                          </td>
-                          <td>$ 8.450</td>
-                          <td>$ 15.900</td>
-                          <td>
-                            <span className="status-badge">Activo</span>
-                          </td>
-                        </tr>
-
-                        <tr>
-                          <td>
-                            <div className="product-name">
-                              <span className="product-dot peach" />
-                              Animal papercraft
-                            </div>
-                          </td>
-                          <td>$ 6.200</td>
-                          <td>$ 12.500</td>
-                          <td>
-                            <span className="status-badge">Activo</span>
-                          </td>
-                        </tr>
-
-                        <tr>
-                          <td>
-                            <div className="product-name">
-                              <span className="product-dot lavender" />
-                              Objeto geométrico
-                            </div>
-                          </td>
-                          <td>$ 4.800</td>
-                          <td>$ 9.500</td>
-                          <td>
-                            <span className="status-badge">Activo</span>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <p className="demo-note">
-                    Datos de ejemplo. Todavía no están conectados a una base
-                    de datos.
-                  </p>
-                </article>
-
-                <article className="panel activity-panel">
-                  <div className="panel-heading">
-                    <div>
-                      <h3>Actividad reciente</h3>
-                      <p>Movimientos de tu emprendimiento</p>
-                    </div>
-
-                    <Clock3 size={19} className="muted-icon" />
-                  </div>
-
-                  <div className="activity-item">
-                    <div className="activity-icon teal">
-                      <Package size={17} />
-                    </div>
-
-                    <div>
-                      <strong>Producto creado</strong>
-                      <span>Figura decorativa</span>
-                      <small>Hace 2 horas</small>
-                    </div>
-                  </div>
-
-                  <div className="activity-item">
-                    <div className="activity-icon orange">
-                      <Layers3 size={17} />
-                    </div>
-
-                    <div>
-                      <strong>Material actualizado</strong>
-                      <span>Cartulina blanca 200 g</span>
-                      <small>Ayer</small>
-                    </div>
-                  </div>
-
-                  <div className="activity-item">
-                    <div className="activity-icon blue">
-                      <Calculator size={17} />
-                    </div>
-
-                    <div>
-                      <strong>Costo calculado</strong>
-                      <span>Animal papercraft</span>
-                      <small>Hace 2 días</small>
-                    </div>
-                  </div>
-                </article>
-              </section>
-
-              <section className="bottom-grid">
-                <article className="quick-card">
-                  <div className="quick-icon">
-                    <Calculator size={22} />
-                  </div>
-
-                  <div>
-                    <h3>Calculá tus costos</h3>
-                    <p>
-                      Conocé cuánto cuesta fabricar cada producto.
-                    </p>
-                  </div>
-
-                  <button
-                    className="quick-action"
-                    aria-label="Ir a calculadora"
-                    onClick={() => setActivePage('Calculadora de costos')}
-                  >
-                    <ArrowUpRight size={20} />
-                  </button>
-                </article>
-
-                <article className="quick-card">
-                  <div className="quick-icon orange">
-                    <Tags size={22} />
-                  </div>
-
-                  <div>
-                    <h3>Definí tus precios</h3>
-                    <p>Analizá márgenes y rentabilidad.</p>
-                  </div>
-
-                  <button
-                    className="quick-action"
-                    aria-label="Ir a precios"
-                    onClick={() => setActivePage('Precios y rentabilidad')}
-                  >
-                    <ArrowDownRight size={20} />
-                  </button>
-                </article>
-              </section>
-
-              <footer className="page-footer">
-                <span>
-                  PaperCost · Gestión inteligente para emprendimientos
-                  papercraft
-                </span>
-                <span>Versión inicial · 2026</span>
-              </footer>
-            </>
+            <DashboardHome onNavigate={navigateTo} />
           )}
         </div>
       </main>
