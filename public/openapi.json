@@ -1,0 +1,49 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "PaperCost AI Cost Advisor API",
+    "version": "1.0.0",
+    "description": "API serverless sobre Supabase Edge Functions (Deno) para inferencia financiera con OpenAI, anonimización GDPR, protección OWASP LLM01 y control de cuota OWASP API4."
+  },
+  "paths": {
+    "/functions/v1/ai-cost-advisor": {
+      "get": {
+        "summary": "Healthcheck o especificación OpenAPI (?spec=openapi)",
+        "responses": {
+          "200": { "description": "Estado del servicio o documento OpenAPI JSON" }
+        }
+      },
+      "post": {
+        "summary": "Análisis de costos, precios y materiales con OpenAI",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["businessId", "action"],
+                "properties": {
+                  "businessId": { "type": "string", "format": "uuid" },
+                  "productId": { "type": "string", "format": "uuid", "nullable": true },
+                  "action": {
+                    "type": "string",
+                    "enum": ["cost_audit", "pricing_strategy", "material_optimization", "custom_question"]
+                  },
+                  "question": { "type": "string", "maxLength": 600 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Diagnóstico IA y telemetría de silicio (latencia ms y tokens)" },
+          "400": { "description": "Entrada inválida o bloqueada por OWASP LLM01" },
+          "401": { "description": "Token JWT inválido" },
+          "403": { "description": "Sin acceso al tenant businessId" },
+          "429": { "description": "Rate limit excedido (OWASP API4)" }
+        }
+      }
+    }
+  }
+}
