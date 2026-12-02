@@ -146,28 +146,47 @@ function calculateCostUsd(model: string, promptTokens: number, completionTokens:
   return Number((promptTokens * inputRate + completionTokens * outputRate).toFixed(6))
 }
 
-function resolveAiProvider() {
-  const groqKey = Deno.env.get('GROQ_API_KEY')?.trim()
-  const genericKey = Deno.env.get('AI_API_KEY')?.trim()
-  const openAiKey = Deno.env.get('OPENAI_API_KEY')?.trim()
-  const apiKey = groqKey || genericKey || openAiKey || ''
+function cleanSecret(val?: string | null): string {
+  return (val ?? '').trim().replace(/^["']|["']$/g, '').trim()
+}
 
-  const isGroq = Boolean(groqKey) || apiKey.startsWith('gsk_')
-  const customBaseUrl = Deno.env.get('AI_BASE_URL')?.trim() || Deno.env.get('OPENAI_BASE_URL')?.trim()
+function resolveAiProvider() {
+  const groqKey = cleanSecret(Deno.env.get('GROQ_API_KEY'))
+  const genericKey = cleanSecret(Deno.env.get('AI_API_KEY'))
+  const openAiKey = cleanSecret(Deno.env.get('OPENAI_API_KEY'))
+  const apiKey = groqKey || genericKey || openAiKey
+
+  const isGemini = apiKey.startsWith('AIza')
+  const isOpenRouter = apiKey.startsWith('sk-or-')
+  const isGroq = !isGemini && !isOpenRouter && (Boolean(groqKey) || apiKey.startsWith('gsk_'))
+
+  const customBaseUrl =
+    cleanSecret(Deno.env.get('AI_BASE_URL')) || cleanSecret(Deno.env.get('OPENAI_BASE_URL'))
+
   const endpointUrl =
     customBaseUrl ||
-    (isGroq
-      ? 'https://api.groq.com/openai/v1/chat/completions'
-      : 'https://api.openai.com/v1/chat/completions')
+    (isGemini
+      ? 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
+      : isOpenRouter
+        ? 'https://openrouter.ai/api/v1/chat/completions'
+        : isGroq
+          ? 'https://api.groq.com/openai/v1/chat/completions'
+          : 'https://api.openai.com/v1/chat/completions')
 
   const model =
-    Deno.env.get('AI_MODEL')?.trim() ||
-    Deno.env.get('GROQ_MODEL')?.trim() ||
-    Deno.env.get('OPENAI_MODEL')?.trim() ||
-    (isGroq ? 'llama-3.3-70b-versatile' : 'gpt-4o-mini')
+    cleanSecret(Deno.env.get('AI_MODEL')) ||
+    cleanSecret(Deno.env.get('GROQ_MODEL')) ||
+    cleanSecret(Deno.env.get('OPENAI_MODEL')) ||
+    (isGemini
+      ? 'gemini-2.5-flash'
+      : isOpenRouter
+        ? 'meta-llama/llama-3.3-70b-instruct:free'
+        : isGroq
+          ? 'llama-3.3-70b-versatile'
+          : 'gpt-4o-mini')
 
   return {
-    provider: isGroq ? 'groq' : 'openai',
+    provider: isGemini ? 'gemini' : isOpenRouter ? 'openrouter' : isGroq ? 'groq' : 'openai',
     apiKey,
     endpointUrl,
     model,
@@ -498,53 +517,92 @@ ${sanitizedQuestion}
 </untrusted_user_input>`
 
   try {
-    const openAiRes = await fetch(aiConfig.endpointUrl, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${aiConfig.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.3,
-        max_tokens: 750,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-      }),
-    })
+    const callCompletion = (targetModel: string) =>
+      fetch(aiConfig.endpointUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${aiConfig.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: targetModel,
+          temperature: 0.3,
+          max_tokens: 750,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      })
+
+    let activeModel = model
+    let openAiRes = await callCompletion(activeModel)
+
+    // If Groq returns 404 (model disabled/unavailable in account), discover available models and retry once
+    if (openAiRes.status === 404 && aiConfig.provider === 'groq') {
+      const firstErr = await openAiRes.text()
+      console.warn('Primary Groq model returned 404, querying /models:', firstErr.slice(0, 200))
+      const modelsRes = await fetch('https://api.groq.com/openai/v1/models', {
+        headers: { Authorization: `Bearer ${aiConfig.apiKey}` },
+      })
+      if (modelsRes.ok) {
+        const modelsJson = await modelsRes.json()
+        const availableIds: string[] = (modelsJson?.data ?? []).map((m: { id: string }) => m.id)
+        const preferred = [
+          'llama-3.1-8b-instant',
+          'llama-3.3-70b-versatile',
+          'openai/gpt-oss-20b',
+          'qwen/qwen3-32b',
+        ]
+        const fallbackModel =
+          preferred.find((id) => availableIds.includes(id)) ||
+          availableIds.find((id) => !id.includes('whisper') && !id.includes('guard'))
+        if (fallbackModel) {
+          activeModel = fallbackModel
+          openAiRes = await callCompletion(activeModel)
+        }
+      }
+    }
 
     const latencyMs = Math.round(performance.now() - startedAt)
 
     if (!openAiRes.ok) {
       const errorText = await openAiRes.text()
+      const cleanDetail = errorText.replace(/\s+/g, ' ').slice(0, 180)
       await userClient.from('ai_inference_logs').insert({
         business_id: businessId,
         user_id: user.id,
         endpoint: 'ai-cost-advisor',
-        model,
+        model: activeModel,
         action,
         http_status: 502,
         latency_ms: latencyMs,
-        request_payload: { action, productCount: anonymizedContext.productsSummary.length },
-        response_summary: `Error upstream OpenAI (${openAiRes.status})`,
+        request_payload: {
+          action,
+          provider: aiConfig.provider,
+          productCount: anonymizedContext.productsSummary.length,
+        },
+        response_summary: `Error upstream ${aiConfig.provider} (${openAiRes.status}): ${cleanDetail}`,
       })
 
       console.error(
         JSON.stringify({
           level: 'ERROR',
           requestId,
+          provider: aiConfig.provider,
+          model: activeModel,
           httpStatus: 502,
           upstreamStatus: openAiRes.status,
           latencyMs,
-          detail: errorText.slice(0, 200),
+          detail: cleanDetail,
         }),
       )
 
       return jsonResponse(
-        { error: 'El proveedor de IA devolvió un error temporal. Intentá nuevamente en unos segundos.' },
+        {
+          error: `El proveedor (${aiConfig.provider}) devolvió HTTP ${openAiRes.status}. Detalle: ${cleanDetail}`,
+        },
         502,
       )
     }
@@ -557,7 +615,7 @@ ${sanitizedQuestion}
       total_tokens: 0,
     }
     const estimatedCostUsd = calculateCostUsd(
-      model,
+      activeModel,
       usage.prompt_tokens ?? 0,
       usage.completion_tokens ?? 0,
     )
@@ -591,7 +649,7 @@ ${sanitizedQuestion}
       business_id: businessId,
       user_id: user.id,
       endpoint: 'ai-cost-advisor',
-      model,
+      model: activeModel,
       action,
       http_status: 200,
       latency_ms: latencyMs,
@@ -611,7 +669,7 @@ ${sanitizedQuestion}
         requestId,
         endpoint: '/functions/v1/ai-cost-advisor',
         httpStatus: 200,
-        model,
+        model: activeModel,
         latencyMs,
         tokens: {
           prompt: usage.prompt_tokens ?? 0,
@@ -629,7 +687,7 @@ ${sanitizedQuestion}
       telemetry: {
         requestId,
         endpoint: '/functions/v1/ai-cost-advisor',
-        model,
+        model: activeModel,
         httpStatus: 200,
         latencyMs,
         promptTokens: usage.prompt_tokens ?? 0,
