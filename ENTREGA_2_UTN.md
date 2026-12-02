@@ -108,7 +108,7 @@ sequenceDiagram
 | **Frontend** | **React 19 + TypeScript + Vite** | Permite modularidad estricta por dominio (`materials`, `products`, `costing`, `pricing`, `production`, `reports`, `settings`), tipado estático de contratos con Supabase y tiempos de build sub-2s frente a frameworks más pesados como Angular o Next.js SSR innecesarios para un tablero autenticado SPA. |
 | **Backend** | **Supabase Edge Functions (Deno / TypeScript) + PostgREST** | Ejecuta la lógica sensible de IA cerca de la base de datos sin mantener un servidor Node/Python encendido 24/7. Ofrece aislamiento por request, verificación JWT integrada y latencia baja hacia la API de OpenAI sin costos fijos de infraestructura. |
 | **Base de Datos** | **Supabase PostgreSQL 17 con RLS** | Garantiza integridad referencial y transacciones ACID para recetas de insumos (`product_materials`), perfiles de costo (`product_cost_profiles`), órdenes de producción (`production_orders`) y logs de auditoría (`ai_inference_logs`). El aislamiento multi-empresa (`is_business_member` y `has_business_role`) reside en el motor SQL, evitando fugas entre tenants frente a soluciones NoSQL sin RLS nativo. |
-| **Modelo de IA** | **GroqCloud (`llama-3.3-70b-versatile`) — OpenAI-compatible** | Proporciona inferencia LPU de ultra baja latencia (< 1 segundo), soporte de salida JSON estructurada (`response_format: json_object`), ventana amplia de contexto y capa gratuita ideal para PyMEs. La Edge Function detecta automáticamente claves `GROQ_API_KEY` (`gsk_...`) o `OPENAI_API_KEY` (`gpt-4o-mini`) sin modificar el cliente. |
+| **Modelo de IA** | **GroqCloud (`llama-3.3-70b-versatile` / `openai/gpt-oss-20b`) — OpenAI-compatible** | Proporciona inferencia de baja latencia, soporte de salida JSON, ventana amplia de contexto y capa gratuita ideal para PyMEs. La Edge Function detecta automáticamente claves `GROQ_API_KEY` (`gsk_...`) o `OPENAI_API_KEY` (`gpt-4o-mini`) e implementa descubrimiento y fallback automático de modelos disponibles en la cuenta ante un `404`. |
 | **Orquestación** | **Código propio en TypeScript (`fetch` nativo + delimitación XML)** | Se evitó LangChain/LlamaIndex para eliminar dependencias infladas en Deno Edge Runtime, mantener control determinista del prompt, medir latencia real en milisegundos con `performance.now()` y serializar directamente los payloads y tokens en `ai_inference_logs`. |
 | **Despliegue / Hosting** | **Vercel (Frontend) + Supabase Cloud (DB, Auth, Edge Functions)** | Integración CI/CD automática con GitHub (`main`), HTTPS administrado, CDN global para estáticos de Vite y tier gratuito/predecible apto para PyMEs y auditoría docente continua. |
 
@@ -116,46 +116,55 @@ sequenceDiagram
 
 ## SECCIÓN 3 · EVIDENCIA EMPÍRICA DE SILICIO
 
-### 3.1 Capturas de Pantalla del Frontend (Mínimo 3)
+### 3.1 Capturas de Pantalla del Frontend (Evidencia en Producción)
 
-> **Nota de entrega:** Insertar aquí las 3 capturas tomadas directamente desde la URL en producción una vez desplegada en Vercel:
-> 1. **Captura 1 — Pantalla de Login / Alta de Emprendimiento (`AuthPage.tsx`)**: Acceso con Supabase Auth y protección de sesión.
-> 2. **Captura 2 — Flujo de Interacción Central (`CostingPage.tsx` / `PricingPage.tsx`)**: Carga de receta de insumos con desperdicio, cálculo unitario y envío de consulta al Asistente IA.
-> 3. **Captura 3 — Salida Procesada por la IA y Consola de Silicio (`PricingPage.tsx` + `ReportsPage.tsx`)**: Diagnóstico estructurado de IA (`llama-3.3-70b-versatile`) junto con la tabla de latencia en ms, HTTP 200 y tokens consumidos.
+1. **Pantalla de Login / Acceso (`AuthPage.tsx`) — `https://papercost.vercel.app`:**
+   ![Captura 1: Pantalla de Login de PaperCost](./docs/capturas/01-login.png)
 
-### 3.2 Trazas de Terminal y Logs de Producción
+2. **Flujo de Interacción Central (`CostingPage.tsx`) — Costeo real de `Papa Noel 80cm` (materiales con 5% de desperdicio, mano de obra, indirectos y packaging):**
+   ![Captura 2: Calculadora de costos en PaperCost](./docs/capturas/02-calculadora-costos.png)
 
-La Edge Function `supabase/functions/ai-cost-advisor/index.ts` emite trazas estructuradas JSON hacia los logs de Supabase Edge Functions y persiste cada ejecución en la tabla `public.ai_inference_logs`, inspeccionable en vivo desde **Reportes → Consola de Auditoría de Silicio** (con botón **JSON** para copiar la traza exacta).
+3. **Salida Procesada por la IA (`PricingPage.tsx`) — Diagnóstico estructurado (`openai/gpt-oss-20b`), precio sugerido (`$ 47.220,00`), hallazgos, acciones y telemetría (`HTTP 200 · 3479 ms · 1134 tokens`):**
+   ![Captura 3: Respuesta del Asistente IA en Precios y rentabilidad](./docs/capturas/03-salida-ia-precios.jpg)
 
-Ejemplo del formato de traza emitido por el servidor en producción:
+4. **Consola de Auditoría de Silicio (`ReportsPage.tsx`) — Logs de producción persistidos en `ai_inference_logs` con HTTP status, latencia en ms, tokens e inspector JSON:**
+   ![Captura 4: Reportes y Consola de Auditoría de Silicio](./docs/capturas/04-reportes-silicio.png)
+
+5. **Documentación Interactiva Swagger UI — `https://papercost.vercel.app/swagger.html` consumiendo `?spec=openapi` con HTTP 200:**
+   ![Captura 5: Swagger UI de PaperCost AI Cost Advisor](./docs/capturas/05-swagger-ui.png)
+
+### 3.2 Trazas de Terminal y Logs de Producción (Ejecución Real Verificada)
+
+La Edge Function `supabase/functions/ai-cost-advisor/index.ts` emite trazas estructuradas JSON hacia los logs de Supabase Edge Functions y persiste cada ejecución en la tabla `public.ai_inference_logs`, inspeccionable en vivo desde **Reportes → Consola de Auditoría de Silicio**.
+
+Traza real capturada de producción (`id: b792c738-2e1e-4f28-b041-bac4a78635f7` sobre el emprendimiento **Marmik**):
 
 ```json
 {
-  "level": "INFO",
-  "requestId": "c8f2b0d1-4a7e-4b3a-9c5e-11d8a4b72e10",
+  "timestamp": "2026-12-02T19:07:56.427104+00:00",
   "endpoint": "/functions/v1/ai-cost-advisor",
   "httpStatus": 200,
-  "model": "llama-3.3-70b-versatile",
-  "latencyMs": 620,
+  "model": "openai/gpt-oss-20b",
+  "latencyMs": 3479,
   "tokens": {
-    "prompt": 418,
-    "completion": 236,
-    "total": 654
+    "prompt": 506,
+    "completion": 628,
+    "total": 1134
   },
-  "estimatedCostUsd": 0.000433,
-  "payload": {
+  "estimatedCostUsd": 0.000453,
+  "promptInjectionBlocked": false,
+  "requestPayload": {
     "action": "pricing_strategy",
-    "businessAlias": "Emprendimiento-8a41f2",
     "currency": "ARS",
-    "materialsAnalyzed": 6,
-    "productsAnalyzed": 4,
-    "hasSelectedProduct": true,
-    "questionPreview": "Sugerí una estrategia de precios y margen recomendado según los costos reales."
-  }
+    "businessAlias": "Emprendimiento-db4ea1",
+    "questionPreview": "Sugerí una estrategia de precios y margen recomendado según los costos reales.",
+    "productsAnalyzed": 1,
+    "materialsAnalyzed": 1,
+    "hasSelectedProduct": true
+  },
+  "responseSummary": "Margen 50% alcanzado, mantener precio"
 }
 ```
-
-> **Acción final al probar en producción:** Ejecutar una consulta real en la app desplegada, abrir **Reportes → Consola de Auditoría de Silicio**, copiar la traza real con el botón **JSON** (y opcionalmente adjuntar captura de `Supabase Dashboard → Edge Functions → ai-cost-advisor → Logs`) reemplazando o complementando el bloque anterior con la corrida verificada en vivo.
 
 ---
 
@@ -171,7 +180,10 @@ Ejemplo del formato de traza emitido por el servidor en producción:
 
 ### 4.1 Prueba con Usuario Real (Marmik)
 
-> **Registro de prueba de campo:** Documentar aquí la validación realizada junto al usuario del emprendimiento **Marmik** sobre `https://papercost.vercel.app` (por ejemplo: carga del producto `Papa Noel 80cm`, cálculo de costos en `Calculadora de costos`, interpretación del precio sugerido por la IA y tiempo percibido de respuesta).
+Se ejecutó una prueba funcional completa en producción (`https://papercost.vercel.app`) sobre el emprendimiento real **Marmik**:
+1. Se cargó el producto **`Papa Noel 80cm` (`PAP-NOE-GRA`)** con su receta (`Papel ilustración mate A4`, 10 hojas con 5% de desperdicio = `$ 1.260,00`), mano de obra (`300 min` a `$ 3.500/h` = `$ 17.500,00`), costos indirectos (`$ 350,00`) y packaging (`$ 4.500,00`), consolidando un **costo unitario total de `$ 23.610,00`**.
+2. Al consultar el **Asistente IA** con foco en `Papa Noel 80cm` y margen objetivo del `50%`, el modelo devolvió en **`3.479 ms`** (`1.134` tokens, **HTTP 200**) el diagnóstico *"Margen 50% alcanzado, mantener precio"* con precio sugerido de **`$ 47.220,00`** y observaciones concretas sobre el peso de la mano de obra y los costos indirectos.
+3. Durante la evaluación previa al despliegue definitivo, el usuario detectó un error `400 json_validate_failed` de GroqCloud y un `403` de validación de clave heredada; ambos fueron resueltos en la Edge Function y verificados nuevamente en vivo hasta obtener respuestas consistentes `HTTP 200`.
 
 ---
 
