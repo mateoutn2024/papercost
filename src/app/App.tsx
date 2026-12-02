@@ -1,6 +1,7 @@
-import { useAuth } from './auth/AuthContext'
-import { AuthPage } from './auth/AuthPage'
-import { AuthProviderShell } from './auth/AuthProviderShell'
+
+import { useAuth } from '../auth/AuthContext'
+import { AuthPage } from '../auth/AuthPage'
+import { AuthProviderShell } from '../auth/AuthProviderShell'
 
 import { useState } from 'react'
 import {
@@ -24,7 +25,8 @@ import {
   X,
 } from 'lucide-react'
 
-import Materials from './pages/Materials'
+import { MaterialsPage } from '../modules/materials'
+import { ProductsPage } from '../modules/products'
 import './App.css'
 
 const navigation = [
@@ -150,7 +152,9 @@ function Dashboard() {
 
         <div className="page-content">
           {activePage === 'Materiales' ? (
-            <Materials />
+            <MaterialsPage />
+          ) : activePage === 'Productos' ? (
+            <ProductsPage />
           ) : (
             <>
               <section className="welcome-section">

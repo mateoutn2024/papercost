@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../../../auth/AuthContext'
 import {
   getMaterials,
   getBusinessMaterials,
