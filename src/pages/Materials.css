@@ -201,3 +201,133 @@
     flex-basis: 100%;
   }
 }
+
+.material-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.material-actions button,
+.material-modal-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #e5ebe8;
+  border-radius: 8px;
+  background: white;
+  color: #526461;
+  cursor: pointer;
+}
+
+.material-actions button:hover,
+.material-modal-close:hover {
+  background: #eef6f3;
+  color: #378c78;
+}
+
+.material-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(20 35 32 / 48%);
+  overflow-y: auto;
+}
+
+.material-modal {
+  width: min(100%, 580px);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 28px;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 18%);
+}
+
+.material-modal-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24px;
+}
+
+.material-modal-heading h3 {
+  margin: 8px 0 0;
+  color: #253b3b;
+  font-size: 22px;
+}
+
+.material-modal form {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.material-modal label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #526461;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.material-modal input,
+.material-modal select,
+.material-modal textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #dfe7e3;
+  border-radius: 8px;
+  background: white;
+  color: #304441;
+  font: inherit;
+  font-size: 13px;
+}
+
+.material-modal textarea {
+  resize: vertical;
+}
+
+.material-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.material-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.secondary-button {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid #dfe7e3;
+  border-radius: 8px;
+  background: white;
+  color: #526461;
+  cursor: pointer;
+}
+
+.material-form-error {
+  margin: 0;
+  color: #b45353;
+  font-size: 13px;
+}
+
+@media (max-width: 520px) {
+  .material-modal {
+    padding: 20px;
+  }
+
+  .material-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
