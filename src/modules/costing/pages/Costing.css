@@ -1,0 +1,271 @@
+.costing-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.costing-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.costing-heading h2 {
+  margin: 8px 0 6px;
+  font-size: 26px;
+  color: #172b3a;
+}
+
+.costing-heading p {
+  margin: 0;
+  color: #687987;
+  font-size: 13px;
+}
+
+.costing-product-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+}
+
+.costing-product-picker label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #526572;
+}
+
+.costing-product-picker select {
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #d8e2e7;
+  background: #fff;
+  color: #172b3a;
+  font: inherit;
+  font-size: 13px;
+}
+
+.costing-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.costing-alert.error {
+  background: #fdf2f2;
+  border: 1px solid #f5c2c2;
+  color: #9f2d2d;
+}
+
+.costing-alert.success {
+  background: #e7f3f1;
+  border: 1px solid #bfe0db;
+  color: #1d6461;
+}
+
+.costing-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.costing-kpi {
+  background: #fff;
+  border: 1px solid #e6ecef;
+  border-radius: 10px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.costing-kpi.highlight {
+  background: #18364a;
+  border-color: #18364a;
+  color: #fff;
+}
+
+.costing-kpi span {
+  font-size: 11px;
+  color: #687987;
+}
+
+.costing-kpi.highlight span,
+.costing-kpi.highlight small {
+  color: #b9cbd3;
+}
+
+.costing-kpi strong {
+  font-size: 22px;
+  letter-spacing: -0.5px;
+}
+
+.costing-kpi small {
+  font-size: 11px;
+  color: #81909b;
+}
+
+.costing-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  gap: 18px;
+}
+
+.costing-card {
+  background: #fff;
+  border: 1px solid #e6ecef;
+  border-radius: 10px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.costing-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  color: #267b78;
+}
+
+.costing-card-header h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: #172b3a;
+}
+
+.costing-card-header p {
+  margin: 0;
+  font-size: 12px;
+  color: #687987;
+}
+
+.costing-recipe-form {
+  display: grid;
+  grid-template-columns: 1.8fr 0.7fr 0.7fr auto;
+  gap: 8px;
+}
+
+.costing-recipe-form select,
+.costing-recipe-form input,
+.costing-field input {
+  height: 40px;
+  padding: 0 11px;
+  border: 1px solid #d8e2e7;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  color: #172b3a;
+  background: #fff;
+}
+
+.costing-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #267b78;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.costing-btn-primary:hover {
+  background: #1e6664;
+}
+
+.costing-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.costing-btn-primary.full {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.costing-table-wrap {
+  overflow-x: auto;
+}
+
+.costing-table-wrap td small {
+  display: block;
+  color: #81909b;
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+.costing-icon-del {
+  border: 0;
+  background: #fdf2f2;
+  color: #b43c3c;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.costing-profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.costing-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.costing-field label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #415564;
+}
+
+.costing-empty,
+.costing-empty-recipe,
+.costing-state {
+  background: #fff;
+  border: 1px dashed #cfdbe2;
+  border-radius: 10px;
+  padding: 36px;
+  text-align: center;
+  color: #687987;
+}
+
+.costing-muted {
+  color: #687987;
+  font-size: 13px;
+}
+
+@media (max-width: 1024px) {
+  .costing-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .costing-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .costing-summary-grid {
+    grid-template-columns: 1fr;
+  }
+  .costing-recipe-form {
+    grid-template-columns: 1fr;
+  }
+}
