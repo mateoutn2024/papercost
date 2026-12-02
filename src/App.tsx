@@ -1,3 +1,6 @@
+import { useAuth } from './auth/AuthContext'
+import { AuthPage } from './auth/AuthPage'
+import { AuthProviderShell } from './auth/AuthProviderShell'
 
 import { useState } from 'react'
 import {
@@ -34,7 +37,7 @@ const navigation = [
   { label: 'Reportes', icon: ChartNoAxesCombined },
 ]
 
-function App() {
+function Dashboard() {
   const [activePage, setActivePage] = useState('Inicio')
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
@@ -421,6 +424,24 @@ function App() {
         </div>
       </main>
     </div>
+  )
+}
+
+function App() {
+  const { user, loading, business, signOut } = useAuth()
+
+  if (loading) return <div className="auth-loading">Cargando PaperCost...</div>
+  if (!user) return <AuthPage />
+  if (!business) return <AuthPage onboarding />
+
+  return (
+    <AuthProviderShell
+      businessName={business.name}
+      userEmail={user.email ?? ''}
+      onSignOut={signOut}
+    >
+      <Dashboard />
+    </AuthProviderShell>
   )
 }
 
