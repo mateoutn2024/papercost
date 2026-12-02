@@ -12,7 +12,7 @@
 | **Nombre del Proyecto** | **PaperCost** — Plataforma Multi-tenant de Costeo Unitario, Producción y Estrategia Comercial con IA para Emprendimientos Papercraft |
 | **Integrantes y Roles** | *[Completar: Nombre y Apellido — Negocio, Lógica, Datos, UX, Cómputo]* |
 | **Área / Dominio de Aplicación** | Operaciones, Finanzas y Costeo de Manufactura Artesanal (Papercraft) |
-| **Organización Destinataria** | *[Completar: Emprendimiento / PyME papercraft beneficiaria]* |
+| **Organización Destinataria** | **Marmik** *(Emprendimiento artesanal de papercraft beneficiario)* |
 | **Resumen Ejecutivo (Abstract)** | Los emprendimientos artesanales de papercraft suelen fijar precios de forma intuitiva, omitiendo desperdicios de cartulina, tiempos reales de corte/armado, desgaste de cuchillas y márgenes netos. **PaperCost** resuelve esta problemática mediante una aplicación web multi-empresa desplegada en la nube que centraliza el inventario de insumos, recetas de materiales (BOM), mano de obra, lotes de producción y rentabilidad unitaria. Sobre esa base transaccional protegida con Row Level Security (RLS) en Supabase PostgreSQL, integra un **Asistente IA de Costeo y Rentabilidad** ejecutado en una Edge Function serverless (Deno) conectada a **GroqCloud (`llama-3.3-70b-versatile`, API OpenAI-compatible)**. El flujo fue construido bajo metodología de Co-Work asistido por IA con historial progresivo de commits en GitHub, controles de ciberseguridad OWASP (prevención de Prompt Injection `LLM01`, resguardo de secretos `API3`, anonimización previa de PII y rate limiting por usuario `API4`) y telemetría persistente de latencia en milisegundos y consumo de tokens. El resultado es una herramienta productiva que reduce el error de cálculo de márgenes, acelera la definición de precios rentables y audita en tiempo real el costo computacional de cada inferencia. |
 
 ---
@@ -22,9 +22,9 @@
 | Recurso Obligatorio | URL / Enlace Directo | Criterio de Auditoría Docente |
 | :--- | :--- | :--- |
 | **Repositorio de Código (GitHub)** | https://github.com/mateoutn2024/papercost | Historial progresivo de commits reales demostrando el proceso de Co-Work desde la inicialización hasta la integración de IA, telemetría y documentación. |
-| **Aplicación en Vivo (Producción)** | *[Completar URL tras desplegar en Vercel, ej. https://papercost.vercel.app]* | Sitio web activo y funcional conectado a Supabase Auth, PostgreSQL RLS y Edge Functions en producción. |
-| **Video Demo Demostrativo (Opcional)** | *[Opcional — solo si existieran restricciones de conectividad en la defensa]* | Máximo 3 minutos. |
-| **Consola / Logs / Swagger / Dashboards** | https://exrweuxzqhpazltipeev.supabase.co/functions/v1/ai-cost-advisor?spec=openapi | Especificación OpenAPI 3.0 en vivo de la Edge Function (`?spec=openapi`), archivo estático `/openapi.json` y consola integrada **Reportes → Consola de Auditoría de Silicio** dentro de la app. |
+| **Aplicación en Vivo (Producción)** | https://papercost.vercel.app | Sitio web activo y funcional conectado a Supabase Auth, PostgreSQL RLS y Edge Functions en producción. |
+| **Video Demo Demostrativo (Opcional)** | *[No requerido — aplicación activa en vivo en Vercel]* | Máximo 3 minutos. |
+| **Consola / Logs / Swagger / Dashboards** | https://papercost.vercel.app/swagger.html | Swagger UI interactivo conectado en vivo a la especificación OpenAPI 3.0 (`https://exrweuxzqhpazltipeev.supabase.co/functions/v1/ai-cost-advisor?spec=openapi`), más consola integrada **Reportes → Consola de Auditoría de Silicio** dentro de la app. |
 
 ---
 
@@ -45,7 +45,7 @@ flowchart LR
         GUARD -->|"3. Chequeo de cuota OWASP API4"| DB
     end
 
-    EF -->|"4. HTTPS + OPENAI_API_KEY (Secreto)"| OAI["OpenAI API (gpt-4o-mini)"]
+    EF -->|"4. HTTPS + GROQ_API_KEY / OPENAI_API_KEY (Secreto)"| OAI["GroqCloud / OpenAI API (llama-3.3-70b-versatile)"]
     OAI -->|"JSON estructurado + usage tokens"| EF
     EF -->|"5. Persiste traza HTTP/ms/tokens"| DB
     EF -->|"6. HTTP 200 + análisis + telemetría"| FE
@@ -61,7 +61,7 @@ sequenceDiagram
     participant Svc as aiAdvisorService.ts
     participant EF as Edge Function ai-cost-advisor
     participant DB as PostgreSQL (RLS / Admin)
-    participant OAI as OpenAI Chat Completions
+    participant OAI as GroqCloud / OpenAI API
 
     User->>UI: Selecciona acción/producto y presiona "Consultar Asistente IA"
     UI->>Svc: invokeAiCostAdvisor({businessId, productId, action, question, signal})
@@ -86,7 +86,7 @@ sequenceDiagram
         end
         EF->>DB: SELECT business_materials, products, product_cost_profiles, product_materials
         EF->>EF: redactPii() y construye businessAlias anonimizado [GDPR]
-        EF->>OAI: POST /v1/chat/completions (model=gpt-4o-mini, response_format=json_object)
+        EF->>OAI: POST /chat/completions (model=llama-3.3-70b-versatile, response_format=json_object)
         alt Error upstream OpenAI
             EF->>DB: INSERT ai_inference_logs (http_status=502)
             EF-->>Svc: HTTP 502 error amigable
@@ -121,7 +121,7 @@ sequenceDiagram
 > **Nota de entrega:** Insertar aquí las 3 capturas tomadas directamente desde la URL en producción una vez desplegada en Vercel:
 > 1. **Captura 1 — Pantalla de Login / Alta de Emprendimiento (`AuthPage.tsx`)**: Acceso con Supabase Auth y protección de sesión.
 > 2. **Captura 2 — Flujo de Interacción Central (`CostingPage.tsx` / `PricingPage.tsx`)**: Carga de receta de insumos con desperdicio, cálculo unitario y envío de consulta al Asistente IA.
-> 3. **Captura 3 — Salida Procesada por la IA y Consola de Silicio (`PricingPage.tsx` + `ReportsPage.tsx`)**: Diagnóstico estructurado de OpenAI (`gpt-4o-mini`) junto con la tabla de latencia en ms, HTTP 200 y tokens consumidos.
+> 3. **Captura 3 — Salida Procesada por la IA y Consola de Silicio (`PricingPage.tsx` + `ReportsPage.tsx`)**: Diagnóstico estructurado de IA (`llama-3.3-70b-versatile`) junto con la tabla de latencia en ms, HTTP 200 y tokens consumidos.
 
 ### 3.2 Trazas de Terminal y Logs de Producción
 
@@ -176,7 +176,7 @@ Ejemplo del formato de traza emitido por el servidor en producción:
 | Riesgo Identificado | Tipo / Estándar | Medida Implementada en Código |
 | :--- | :--- | :--- |
 | **Inyección de Prompt (Prompt Injection)** | **OWASP LLM01** | Delimitación estricta mediante etiquetas `<business_context>` y `<untrusted_user_input>` en `supabase/functions/ai-cost-advisor/index.ts`; detección de patrones de evasión (`PROMPT_INJECTION_PATTERNS` + `detectPromptInjection`) con rechazo HTTP `400` y registro de auditoría `prompt_injection_blocked = true`, sumado a pre-validación preventiva en `aiAdvisorService.ts`. |
-| **Exposición de Secretos y API Keys** | **OWASP API3** | La clave `OPENAI_API_KEY` reside exclusivamente en los Secretos de Supabase Edge Functions (`Deno.env.get('OPENAI_API_KEY')`). El frontend jamás accede ni contiene claves privadas de OpenAI; `.env.local` está excluido en `.gitignore`. |
+| **Exposición de Secretos y API Keys** | **OWASP API3** | Las claves `GROQ_API_KEY` / `OPENAI_API_KEY` residen exclusivamente en los Secretos de Supabase Edge Functions (`Deno.env.get`). El frontend jamás accede ni contiene claves privadas de inferencia; `.env.local` está excluido en `.gitignore`. |
 | **Fuga de Privacidad de Datos** | **GDPR / Privacidad** | Antes de enviar el contexto a OpenAI, `ai-cost-advisor/index.ts` reemplaza la identidad real del negocio por `businessAlias` (`Emprendimiento-<prefijo>`), omite correo/nombre del usuario y aplica `redactPii()` para enmascarar emails, teléfonos y documentos (`[EMAIL_REDACTED]`, `[PHONE_REDACTED]`, `[ID_REDACTED]`). |
 | **Denegación de Servicio por Cuota (DoS)** | **OWASP API4** | Rate limiting persistente por `user_id` respaldado en `ai_inference_logs`: máximo 6 consultas por minuto y 60 consultas cada 24 horas. Al exceder el límite, el backend responde HTTP `429` con cabecera `Retry-After: 60` sin invocar a OpenAI. |
 | **Acceso Indebido entre Empresas (BOLA / IDOR)** | **OWASP API1** | Todas las tablas privadas (`business_materials`, `products`, `product_materials`, `product_cost_profiles`, `production_orders`, `ai_inference_logs`) aplican Row Level Security (RLS) con `is_business_member(business_id)` y `has_business_role(...)`, además de verificación explícita de membresía en la Edge Function. |
@@ -228,3 +228,13 @@ ollama run llama3.2:3b "Dado este registro de product_cost_profiles en PaperCost
 | **Evaluación UX/UI (Nielsen + Usuarios)** | 20% | 5 heurísticas de Nielsen contrastadas con componentes reales (`PricingPage.tsx`, `aiAdvisorService.ts`, `CostingPage.tsx`). |
 | **Reflexión Crítica IA Local (SLMs)** | 20% | Análisis técnico de 4 ejes (sustitución, negocio offline, VRAM/cuantización/contexto y trade-offs) en Sección 7. |
 | **Ciberseguridad y Riesgos OWASP** | 10% | 5 controles implementados y verificables en código (`LLM01`, `API3`, `GDPR`, `API4`, `API1/RLS`). |
+
+---
+
+### Guía Visual e Identidad Co-Work (Portada / Anexos)
+
+| Dimensión Visual | Detalle de Especificación |
+| :--- | :--- |
+| **Perfil y Rango Etario** | Mujer de ~48 años, Lead Backend Engineer con amplia experiencia en infraestructura cloud. |
+| **Concepto Pedagógico** | Revisión crítica de logs de producción, telemetría de latencia y CI/CD en un entorno de ingeniería riguroso. |
+| **Prompt en Inglés** | `High-end industrial tech photography. A 48-year-old female lead backend engineer with glasses and dark knit sweater, intensely reviewing live server telemetry, Grafana dashboards, and raw terminal execution logs across three high-resolution monitors. The screens display real-time latency graphs, token consumption metrics, and a production CI/CD pipeline exiting with status code 0. Focused, disciplined demeanor of an experienced engineer catching an edge case. Late afternoon low-key office lighting, mechanical keyboard, authentic engineering workstation, shot on Leica SL2, sharp focus, rich contrast, zero cartoonish elements. --ar 16:9` |
