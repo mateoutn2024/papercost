@@ -5,7 +5,7 @@ Aplicación web para la gestión integral de materiales, productos, costeo unita
 ## Requisitos
 - Node.js 20+ y npm.
 - Proyecto Supabase (Auth, PostgreSQL con RLS y Edge Functions).
-- Clave de OpenAI (`OPENAI_API_KEY`) configurada como secreto en Supabase Edge Functions.
+- Clave de GroqCloud (`GROQ_API_KEY`) o OpenAI (`OPENAI_API_KEY`) configurada como secreto en Supabase Edge Functions.
 
 ## Instalación
 ```bash
@@ -37,5 +37,6 @@ npm run build
 
 ## Documentación técnica y Entrega 2 UTN
 - Arquitectura modular: [ARCHITECTURE.md](./ARCHITECTURE.md)
-- Documento completo de Entrega 2: [ENTREGA_2_UTN.md](./ENTREGA_2_UTN.md)
+- Documento completo de Entrega 2: [INFORME_ENTREGA_2_UTN.md](./INFORME_ENTREGA_2_UTN.md)
+- Swagger UI interactivo (producción): [swagger.html](./public/swagger.html) y `https://papercost.vercel.app/swagger.html`
 - Especificación OpenAPI 3.0: [`public/openapi.json`](./public/openapi.json) y `GET /functions/v1/ai-cost-advisor?spec=openapi`
